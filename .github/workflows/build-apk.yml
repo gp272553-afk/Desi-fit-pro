@@ -1,0 +1,57 @@
+# Builds the DESI FIT PRO Android APK for free on GitHub.
+# Put this file in your repository as:  .github/workflows/build-apk.yml
+# and upload project.zip to the main page of the same repository.
+name: Build Android APK
+
+on:
+  workflow_dispatch:        # "Run workflow" button
+  push:
+    paths: ["project.zip"]  # runs automatically when project.zip is uploaded
+
+permissions:
+  contents: write           # lets the workflow publish the APK as a Release
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack project.zip
+        run: unzip -o project.zip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Capacitor
+        run: npm install
+
+      - name: Create Android project from the web app
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Build installable debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk DESI-FIT-PRO.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DESI-FIT-PRO-apk
+          path: DESI-FIT-PRO.apk
+
+      - name: Publish APK as a Release (gives a real download link)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: DESI FIT PRO APK ${{ github.run_number }}
+          files: DESI-FIT-PRO.apk
